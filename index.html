@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>소방용수시설 검색</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css">
+<style>
+  :root{
+    --brand:#c0392b; --brand-dark:#9c2d22; --bg:#e6e4df; --panel:#fff;
+    --field:#fbfbf9; --border:#e0dfda; --ink:#26262a; --sub:#8a8a86; --muted:#a3a39e;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);font-family:"Pretendard",-apple-system,system-ui,sans-serif;-webkit-font-smoothing:antialiased;color:var(--ink)}
+  select,input,button{font-family:inherit}
+  a{color:var(--brand);text-decoration:none}
+  a:hover{color:var(--brand-dark)}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+  header{background:linear-gradient(180deg,var(--brand),var(--brand-dark));padding:22px 20px 26px;color:#fff}
+  .header-inner{max-width:720px;margin:0 auto;display:flex;align-items:center;gap:12px}
+  .logo{width:38px;height:38px;border-radius:9px;background:rgba(255,255,255,.16);display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:800;letter-spacing:-1px;flex-shrink:0}
+  .title{font-size:20px;font-weight:700;letter-spacing:-.4px}
+  .subtitle{font-size:12px;opacity:.82;font-weight:500;margin-top:2px}
+
+  main{max-width:720px;margin:0 auto;padding:18px 16px 60px}
+
+  .panel{background:var(--panel);border-radius:16px;padding:18px;box-shadow:0 1px 3px rgba(0,0,0,.06);border:1px solid rgba(0,0,0,.05)}
+  .label{font-size:12px;font-weight:700;color:var(--sub);letter-spacing:.3px;margin-bottom:9px}
+  .row2{display:grid;grid-template-columns:1fr;gap:8px;margin-bottom:14px}
+  .selectWrap{position:relative}
+  select{width:100%;appearance:none;-webkit-appearance:none;border:1.5px solid var(--border);border-radius:10px;background:var(--field);padding:11px 30px 11px 12px;font-size:14px;font-weight:600;color:var(--ink)}
+  .selectWrap::after{content:"▼";position:absolute;right:12px;top:50%;transform:translateY(-50%);pointer-events:none;color:#a8a8a4;font-size:10px}
+  input[type=text]{width:100%;border:1.5px solid var(--border);border-radius:10px;background:var(--field);padding:11px 12px;font-size:14px;color:var(--ink);margin-bottom:14px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
+  .chip{border:1.5px solid var(--border);background:var(--field);color:#5a5a5e;padding:7px 12px;border-radius:20px;font-size:12.5px;font-weight:600;cursor:pointer}
+  .chip.active{border-color:var(--brand);background:var(--brand);color:#fff}
+  .searchBtn{width:100%;background:var(--brand);color:#fff;border:none;border-radius:11px;padding:14px;font-size:15px;font-weight:700;cursor:pointer;letter-spacing:.3px;box-shadow:0 2px 8px rgba(192,57,43,.28)}
+  .searchBtn:hover{background:var(--brand-dark)}
+
+  .guide{text-align:center;padding:54px 20px 20px;color:var(--muted)}
+  .guide .icon{width:56px;height:56px;border-radius:50%;background:#eceae5;margin:0 auto 16px;display:flex;align-items:center;justify-content:center;font-size:24px}
+  .guide .t1{font-size:14.5px;font-weight:600;color:#7a7a76;margin-bottom:5px}
+  .guide .t2{font-size:12.5px;line-height:1.6}
+
+  .resultHead{display:flex;align-items:baseline;justify-content:space-between;padding:18px 4px 10px}
+  .resultCount{font-size:13px;font-weight:700;color:#3a3a3e}
+  .resultCount b{color:var(--brand);font-weight:700}
+  .scopeLabel{font-size:11.5px;color:var(--muted);font-weight:500}
+
+  .empty{text-align:center;padding:36px 20px;color:var(--muted)}
+  .empty .t1{font-size:14px;font-weight:600;color:#7a7a76;margin-bottom:4px}
+  .empty .t2{font-size:12.5px}
+
+  .cards{display:flex;flex-direction:column;gap:10px}
+  .card{background:var(--panel);border-radius:14px;padding:15px 16px;box-shadow:0 1px 3px rgba(0,0,0,.05);border:1px solid rgba(0,0,0,.05);animation:fadeUp .28s ease both}
+  .card.clickable{cursor:pointer}
+  .card.clickable:hover{box-shadow:0 2px 8px rgba(0,0,0,.1);border-color:rgba(192,57,43,.25)}
+  .cardTop{display:flex;align-items:center;justify-content:space-between;margin-bottom:9px}
+  .cardType{display:flex;align-items:center;gap:7px}
+  .dot{width:8px;height:8px;border-radius:2px;display:inline-block}
+  .typeName{font-size:13px;font-weight:700;color:#26262a}
+  .status{font-size:11px;font-weight:700;padding:4px 9px;border-radius:20px;white-space:nowrap}
+  .address{font-size:14.5px;font-weight:600;color:#1c1c1f;line-height:1.4;margin-bottom:11px;letter-spacing:-.2px}
+  .meta{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;font-size:12.5px}
+  .meta span:nth-child(odd){color:var(--muted);font-weight:500}
+  .meta span:nth-child(even){color:#4a4a4e;font-weight:600;font-variant-numeric:tabular-nums}
+
+  .more{display:block;margin:16px auto 4px;background:var(--field);border:1.5px solid var(--border);color:#5a5a5e;font-weight:700;font-size:13px;padding:11px 20px;border-radius:11px;cursor:pointer}
+  .more:hover{background:#f0efeb}
+  .footNote{text-align:center;font-size:11px;color:#b8b8b3;padding:18px 0 4px;font-weight:500}
+
+  .viewToggle{display:flex;gap:6px}
+  .viewBtn{border:1.5px solid var(--border);background:var(--field);color:#5a5a5e;padding:6px 13px;border-radius:20px;font-size:12px;font-weight:700;cursor:pointer}
+  .viewBtn.active{border-color:var(--brand);background:var(--brand);color:#fff}
+
+  #mapView{height:440px;border-radius:14px;overflow:hidden;margin-bottom:14px;border:1px solid rgba(0,0,0,.08)}
+  .mapNote{text-align:center;font-size:11.5px;color:var(--muted);padding:0 4px 12px;font-weight:500}
+  .leaflet-popup-content{font-family:"Pretendard",sans-serif;font-size:12.5px;line-height:1.6}
+  .leaflet-popup-content b{font-size:13px}
+  .pinDot{border-radius:50%;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.4)}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="logo">消</div>
+    <div>
+      <div class="title">소방용수시설 검색</div>
+      <div class="subtitle">Fire Water Facility Locator · 서울시</div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="panel">
+    <div class="label">지역 선택</div>
+    <div class="row2">
+      <div class="selectWrap">
+        <select id="guSelect">
+          <option value="">시/군/구 전체</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="label">키워드</div>
+    <input id="keywordInput" type="text" placeholder="주소 · 관리번호 · 소방서명">
+
+    <div class="label">시설 유형</div>
+    <div class="chips" id="typeChips"></div>
+
+    <button class="searchBtn" id="searchBtn">검색</button>
+  </div>
+
+  <div id="guide" class="guide">
+    <div class="icon">🔎</div>
+    <div class="t1">지역과 키워드로 검색하세요</div>
+    <div class="t2">시/군/구를 선택하거나<br>주소·관리번호를 입력해 검색합니다</div>
+  </div>
+
+  <div id="resultsWrap" style="display:none">
+    <div class="resultHead">
+      <div class="resultCount">검색 결과 <b id="resultCount">0</b>건</div>
+      <div class="viewToggle">
+        <button class="viewBtn active" id="listViewBtn" data-view="list">목록</button>
+        <button class="viewBtn" id="mapViewBtn" data-view="map">지도</button>
+      </div>
+    </div>
+    <div class="scopeLabel" id="scopeLabel" style="padding:0 4px 12px">전체 지역</div>
+
+    <div id="emptyState" class="empty" style="display:none">
+      <div class="t1">검색 결과가 없습니다</div>
+      <div class="t2">조건을 바꾸어 다시 검색해 보세요</div>
+    </div>
+
+    <div id="listView">
+      <div class="cards" id="cards"></div>
+      <button class="more" id="moreBtn" style="display:none">결과 더 보기</button>
+    </div>
+
+    <div id="mapView" style="display:none"></div>
+    <div id="mapNote" class="mapNote" style="display:none"></div>
+
+    <div id="footNote" class="footNote" style="display:none">© OpenStreetMap contributors</div>
+  </div>
+</main>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
